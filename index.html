@@ -1,0 +1,256 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chọn Lì Xì May Mắn & Ghi Danh 🧧</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #fce4ec; 
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px 50px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            text-align: center;
+        }
+
+        h1 {
+            color: #d84315;
+            margin-bottom: 20px;
+        }
+
+        /* Giao diện nhập tên */
+        #inputSection {
+            padding: 20px;
+            border: 1px solid #ffccbc;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            background-color: #fff3e0;
+        }
+
+        #playerName {
+            padding: 10px;
+            margin-right: 10px;
+            border: 1px solid #ffab91;
+            border-radius: 5px;
+            width: 250px;
+        }
+
+        #startDrawButton {
+            padding: 10px 20px;
+            background-color: #e53935;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .lixi-selection {
+            display: none; /* Ban đầu ẩn phần bốc thăm */
+            justify-content: space-around;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .lixi-envelope {
+            width: 120px;
+            height: 160px;
+            background-color: #e53935;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+            font-size: 3em;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            user-select: none;
+        }
+
+        .lixi-envelope:hover:not(.disabled) {
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .lixi-envelope.disabled {
+            cursor: default;
+            opacity: 0.7;
+        }
+
+        .lixi-envelope p {
+            font-size: 1.2rem;
+            margin: 0;
+            padding: 5px;
+            color: #ffeb3b;
+        }
+
+        #result {
+            margin-top: 30px;
+            font-size: 1.5em;
+            min-height: 50px;
+        }
+
+        .lixi-result {
+            font-size: 2em;
+            color: #1b5e20;
+            font-weight: bolder;
+            animation: fadeIn 1s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Ghi Danh & Chọn Lì Xì May Mắn! ✨</h1>
+        
+        <div id="inputSection">
+            <p>Vui lòng nhập tên bạn trước khi bốc thăm:</p>
+            <input type="text" id="playerName" placeholder="Nhập tên của bạn...">
+            <button id="startDrawButton">Bắt Đầu Bốc Thăm</button>
+        </div>
+
+        <p id="instruction" style="display:none;">Bấm vào một trong ba phong bao để xem bạn nhận được bao nhiêu tiền!</p>
+
+        <div class="lixi-selection" id="lixiContainer">
+            <div class="lixi-envelope" data-lixi-id="1">🧧<p>Bao 1</p></div>
+            <div class="lixi-envelope" data-lixi-id="2">🧧<p>Bao 2</p></div>
+            <div class="lixi-envelope" data-lixi-id="3">🧧<p>Bao 3</p></div>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <form id="submissionForm" target="_blank" style="display: none;" 
+        action="https://docs.google.com/forms/u/0/d/e/1FAIpQLSep-k9RWdI0puGl5Mtz04lQpbNB4IfeCjzGUOEvRQR8adjiww/formResponse" 
+        method="POST">
+        <input type="text" name="entry.40718384" id="formDataName"> 
+        <input type="text" name="entry.1710935460" id="formDataPrize">
+    </form>
+
+
+    <script>
+        // --- Cấu hình Cần Thiết ---
+        // THAY THẾ ID CỦA GOOGLE FORM TẠI ĐÂY (Bạn phải tự tạo Form và lấy ID)
+        // Ví dụ: entry.1234567890 là ID cho trường "Tên người chơi"
+        const FORM_ACTION_URL = "https://docs.google.com/forms/u/0/d/e/1FAIpQLSep-k9RWdI0puGl5Mtz04lQpbNB4IfeCjzGUOEvRQR8adjiww/formResponse";
+        const NAME_ENTRY_ID = "entry.40718384"; 
+        const PRIZE_ENTRY_ID = "entry.1710935460";
+         
+        // --- Logic Bốc Thăm ---
+        const lixiPacks = [
+            { value: '5.000 VNĐ', probability: 75 },
+            { value: '50.000 VNĐ', probability: 24 },
+            { value: '500.000 VNĐ', probability: 1 }
+        ];
+        
+        const lixiEnvelopes = document.querySelectorAll('.lixi-envelope');
+        const resultElement = document.getElementById('result');
+        const inputSection = document.getElementById('inputSection');
+        const lixiContainer = document.getElementById('lixiContainer');
+        const playerNameInput = document.getElementById('playerName');
+        const startDrawButton = document.getElementById('startDrawButton');
+        const instruction = document.getElementById('instruction');
+
+        let gameActive = false;
+        let currentPlayerName = '';
+
+        // Bắt đầu Trò Chơi
+        startDrawButton.addEventListener('click', () => {
+            currentPlayerName = playerNameInput.value.trim();
+            if (currentPlayerName.length < 2) {
+                alert("Vui lòng nhập tên của bạn để bắt đầu bốc thăm!");
+                return;
+            }
+            
+            // Ẩn phần nhập tên, hiện phần bốc thăm
+            inputSection.style.display = 'none';
+            lixiContainer.style.display = 'flex';
+            instruction.style.display = 'block';
+            gameActive = true;
+        });
+
+        // Gán sự kiện click cho từng phong bao
+        lixiEnvelopes.forEach(envelope => {
+            envelope.addEventListener('click', handleLixiSelection);
+        });
+
+        function getRandomLixiResult() {
+            const totalProbability = 100;
+            const randomNumber = Math.random() * totalProbability; 
+            
+            let cumulativeProbability = 0;
+            let resultLixi = 'Xin chúc bạn may mắn lần sau!';
+
+            for (const pack of lixiPacks) {
+                cumulativeProbability += pack.probability;
+                
+                if (randomNumber < cumulativeProbability) {
+                    resultLixi = pack.value;
+                    break; 
+                }
+            }
+            return resultLixi;
+        }
+
+        function handleLixiSelection(event) {
+            if (!gameActive) return; 
+
+            gameActive = false; 
+
+            const prize = getRandomLixiResult();
+            
+            // Hiển thị kết quả trên phong bao đã chọn
+            const selectedEnvelope = event.currentTarget;
+            selectedEnvelope.innerHTML = `<span class="lixi-result" style="font-size:1.5em; color: #ffeb3b;">${prize}</span>`;
+            selectedEnvelope.style.backgroundColor = '#4caf50'; 
+
+            // Vô hiệu hóa tất cả các phong bao
+            lixiEnvelopes.forEach(envelope => {
+                envelope.classList.add('disabled');
+                envelope.style.pointerEvents = 'none'; 
+            });
+
+            // Hiển thị thông báo kết quả chung
+            resultElement.innerHTML = `<p class="lixi-result">🎉 Chúc mừng ${currentPlayerName}! Bạn đã chọn được lì xì ${prize}! 🎉</p>`;
+            
+            // Gửi dữ liệu về trang chủ (Google Form)
+            sendDataToAdmin(currentPlayerName, prize);
+        }
+
+        function sendDataToAdmin(name, prize) {
+            // Thay đổi URL và tham số để gửi dữ liệu
+            const url = `${FORM_ACTION_URL}?${NAME_ENTRY_ID}=${encodeURIComponent(name)}&${PRIZE_ENTRY_ID}=${encodeURIComponent(prize)}&submit=Submit`;
+
+            // Sử dụng fetch để gửi dữ liệu ngầm (không mở tab mới)
+            fetch(url, {
+                method: 'GET', // Google Forms thường dùng GET cho việc này
+                mode: 'no-cors' 
+            })
+            .then(() => console.log('Data sent successfully.'))
+            .catch(error => console.error('Error sending data:', error));
+
+            // Lưu ý: Do hạn chế bảo mật, trình duyệt có thể chặn fetch đến Google Form. 
+            // Giải pháp an toàn hơn là sử dụng công cụ FormSubmit.co hoặc viết Backend riêng.
+        }
+    </script>
+
+</body>
+</html>
